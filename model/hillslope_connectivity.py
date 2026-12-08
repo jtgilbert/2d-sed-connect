@@ -503,20 +503,20 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):
 # sed_dest = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/lost_horse/sed_dest_10m.tif'
 # rockfall(dem, slope, sed_dest, 40, 5, 3, 0.7)
 
-# dem = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/roaring_lion/Roaring_Lion_DEM_10m.tif'
-# slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/roaring_lion/slope_10m.tif'
-# fd = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/roaring_lion/flow_dir_10m.tif'
-# da = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/roaring_lion/dr_area_10m.tif'
-# chan = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/roaring_lion/network_10m.tif'
-#
+# dem = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/Woods_DEM_10m.tif'
+# slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/Woods_Slope_10m.tif'
+# fd = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/flow_dir_dinf.tif'
+# da = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/Woods_DrArea_10m.tif'
+# chan = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_network_10m.tif'
+
 # debris_flow(dem, slope, fd, da, chan, 20, 1.3, 1.5, 75)
 
-# thresholded_slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/burnt_fork/thresh_slope.tif'
-# flow_direction = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/burnt_fork/flow_dir_10m.tif'
-# destination_raster = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/burnt_fork/dest_raster.tif'
-# hsca(thresholded_slope, flow_direction, destination_raster)
+thresholded_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/slope_10m_30deg.tif'
+flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/10m/flow_dir_dinf.tif'
+destination_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/hsca_destination_10m.tif'
+hsca(thresholded_slope, flow_direction, destination_raster)
 
-connected_slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/connected_hillslopes.tif'
-flow_direction = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/flow_dir_10m.tif'
-stream_raster = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/network_id.tif'
-hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
+# connected_slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/connected_hillslopes.tif'
+# flow_direction = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/flow_dir_10m.tif'
+# stream_raster = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/network_id.tif'
+# hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
