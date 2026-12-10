@@ -35,102 +35,104 @@ def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistenc
 
     dists_dict = {1: dist_diag, 2: dist_str, 3: dist_diag, 4: dist_str, 5: dist_str, 6: dist_diag, 7: dist_str, 8: dist_diag}
 
-    for r in tqdm(range(1, dem_array.shape[0]-1)):
-        for c in range(1, dem_array.shape[1]-1):
-            if slope_array[r, c] >= 50:
-                print(f'generating rockfall at cell {[r, c]}')
-                iter = 1
-                while iter <= 5:
-                    rf_array[r, c] = 0  # set source nodes to 0
+    indices = np.argwhere(slope_array >= 50)
+    for row, col in tqdm(indices):
+        r = int(row)
+        c = int(col)
+        if slope_array[r, c] >= 50:  # hard coded but should be param...
+            print(f'generating rockfall at cell {[r, c]}')
+            iter = 1
+            while iter <= 5:
+                rf_array[r, c] = 0  # set source nodes to 0
 
-                    # random walk to next cell
-                    velocity = 10000
-                    falling = True
-                    outside = False
-                    init_elev = dem_array[r, c]
-                    prev_flow_dir = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0}
-                    row, col = r, c
-                    while velocity > 0:
-                        if dem_array[row, col] == nd:
-                            outside = True
-                            iter += 1
-                            break
+                # random walk to next cell
+                velocity = 10000
+                falling = True
+                outside = False
+                init_elev = dem_array[r, c]
+                prev_flow_dir = {1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0}
+                row, col = r, c
+                while velocity > 0:
+                    if dem_array[row, col] == nd:
+                        outside = True
+                        iter += 1
+                        break
 
-                        try:
-                            slopes = {
-                                1: (dem_array[row,col]-dem_array[row+1,col-1])/dist_diag if dem_array[row+1,col-1] != nd else 0,
-                                2: (dem_array[row,col]-dem_array[row+1,col])/dist_str if dem_array[row+1,col] != nd else 0,
-                                3: (dem_array[row,col]-dem_array[row+1,col+1])/dist_diag if dem_array[row+1,col+1] != nd else 0,
-                                4: (dem_array[row,col]-dem_array[row,col-1])/dist_str if dem_array[row,col-1] != nd else 0,
-                                5: (dem_array[row,col]-dem_array[row,col+1])/dist_str if dem_array[row,col+1] != nd else 0,
-                                6: (dem_array[row,col]-dem_array[row-1,col-1])/dist_diag if dem_array[row-1,col-1] != nd else 0,
-                                7: (dem_array[row,col]-dem_array[row-1,col])/dist_str if dem_array[row-1,col] != nd else 0,
-                                8: (dem_array[row,col]-dem_array[row-1,col+1])/dist_diag if dem_array[row-1,col+1] != nd else 0
-                            }
-                        except Exception as ex:
-                            print(ex)
-                            print('rockfall path exiting raster extents')
-                            break
-
-                        if max(slopes.values()) <= 0:
-                            iter += 1
-                            break
-                        gamma_i = {key: max(0, val/tan(slope_thresh)) for key, val in slopes.items()}
-                        gamma_max = max(gamma_i.values())
-                        if 0 < gamma_max <= 1:
-                            n_i = {key: 1 if val >= gamma_max**divergence else 0 for key, val in gamma_i.items()}
-                        elif gamma_max > 1:
-                            n_i = {key: 0 if val != gamma_max else 1 for key, val in gamma_i.items()}
-                        sub_slopes = {key: slope if n_i[key] != 0 else 0 for key, slope in slopes.items()}
-                        persists = False
-                        for key, val in prev_flow_dir.items():
-                            if val == 1:
-                                if n_i[key] != 0:
-                                    persists = True
-                        if persists:
-                            p_i = {key: val * persistence / sum(sub_slopes.values()) for key, val in sub_slopes.items()}
-                        else:
-                            p_i = {key: val / sum(sub_slopes.values()) for key, val in sub_slopes.items()}
-
-                        direction = random.choices(list(p_i.keys()), list(p_i.values()))[0]
-                        new_row_col = {
-                            1: [row + 1, col - 1],
-                            2: [row + 1, col],
-                            3: [row + 1, col + 1],
-                            4: [row, col - 1],
-                            5: [row, col + 1],
-                            6: [row - 1, col - 1],
-                            7: [row - 1, col],
-                            8: [row - 1, col + 1]
+                    try:
+                        slopes = {
+                            1: (dem_array[row,col]-dem_array[row+1,col-1])/dist_diag if dem_array[row+1,col-1] != nd else 0,
+                            2: (dem_array[row,col]-dem_array[row+1,col])/dist_str if dem_array[row+1,col] != nd else 0,
+                            3: (dem_array[row,col]-dem_array[row+1,col+1])/dist_diag if dem_array[row+1,col+1] != nd else 0,
+                            4: (dem_array[row,col]-dem_array[row,col-1])/dist_str if dem_array[row,col-1] != nd else 0,
+                            5: (dem_array[row,col]-dem_array[row,col+1])/dist_str if dem_array[row,col+1] != nd else 0,
+                            6: (dem_array[row,col]-dem_array[row-1,col-1])/dist_diag if dem_array[row-1,col-1] != nd else 0,
+                            7: (dem_array[row,col]-dem_array[row-1,col])/dist_str if dem_array[row-1,col] != nd else 0,
+                            8: (dem_array[row,col]-dem_array[row-1,col+1])/dist_diag if dem_array[row-1,col+1] != nd else 0
                         }
-                        h_dict = {key: dem_array[row, col] - dem_array[new_row_col[key][0], new_row_col[key][1]] for key in new_row_col.keys()}
-                        h = h_dict[direction]
-                        h_f = init_elev - dem_array[new_row_col[direction][0], new_row_col[direction][1]]
+                    except Exception as ex:
+                        print(ex)
+                        print('rockfall path exiting raster extents')
+                        break
 
-                        if falling is True and sub_slopes[direction] >= max_slope:
-                            v_i = np.sqrt(2*9.81*h_f)
-                        elif falling is True and sub_slopes[direction] < max_slope:
-                            v_i = np.sqrt(2*9.81*h_f) - 0.75 * np.sqrt(2*9.81*h_f)
-                            falling = False
-                        else:
-                            v_i = np.sqrt(velocity**2 + 2*9.81*(h - mu_s * dists_dict[direction]))
-
-                        velocity = v_i
-                        # print(f'velocity: {velocity}')
-                        prev_flow_dir = {key: 0 if key != direction else 1 for key in p_i.keys()}
-                        row = new_row_col[direction][0]
-                        col = new_row_col[direction][1]
-
-                    if outside:
-                        rf_array[row, col] = nd
+                    if max(slopes.values()) <= 0:
+                        iter += 1
+                        break
+                    gamma_i = {key: max(0, val/tan(slope_thresh)) for key, val in slopes.items()}
+                    gamma_max = max(gamma_i.values())
+                    if 0 < gamma_max <= 1:
+                        n_i = {key: 1 if val >= gamma_max**divergence else 0 for key, val in gamma_i.items()}
+                    elif gamma_max > 1:
+                        n_i = {key: 0 if val != gamma_max else 1 for key, val in gamma_i.items()}
+                    sub_slopes = {key: slope if n_i[key] != 0 else 0 for key, slope in slopes.items()}
+                    persists = False
+                    for key, val in prev_flow_dir.items():
+                        if val == 1:
+                            if n_i[key] != 0:
+                                persists = True
+                    if persists:
+                        p_i = {key: val * persistence / sum(sub_slopes.values()) for key, val in sub_slopes.items()}
                     else:
-                        if rf_array[row, col] == nd:
-                            rf_array[row, col] = 1
-                        else:
-                            rf_array[row, col] = rf_array[row, col] + 1
-                        if dest_array[row, col] == 1:
-                            conn_array[r, c] = 1
-                    iter += 1
+                        p_i = {key: val / sum(sub_slopes.values()) for key, val in sub_slopes.items()}
+
+                    direction = random.choices(list(p_i.keys()), list(p_i.values()))[0]
+                    new_row_col = {
+                        1: [row + 1, col - 1],
+                        2: [row + 1, col],
+                        3: [row + 1, col + 1],
+                        4: [row, col - 1],
+                        5: [row, col + 1],
+                        6: [row - 1, col - 1],
+                        7: [row - 1, col],
+                        8: [row - 1, col + 1]
+                    }
+                    h_dict = {key: dem_array[row, col] - dem_array[new_row_col[key][0], new_row_col[key][1]] for key in new_row_col.keys()}
+                    h = h_dict[direction]
+                    h_f = init_elev - dem_array[new_row_col[direction][0], new_row_col[direction][1]]
+
+                    if falling is True and sub_slopes[direction] >= max_slope:
+                        v_i = np.sqrt(2*9.81*h_f)
+                    elif falling is True and sub_slopes[direction] < max_slope:
+                        v_i = np.sqrt(2*9.81*h_f) - 0.75 * np.sqrt(2*9.81*h_f)
+                        falling = False
+                    else:
+                        v_i = np.sqrt(velocity**2 + 2*9.81*(h - mu_s * dists_dict[direction]))
+
+                    velocity = v_i
+                    # print(f'velocity: {velocity}')
+                    prev_flow_dir = {key: 0 if key != direction else 1 for key in p_i.keys()}
+                    row = new_row_col[direction][0]
+                    col = new_row_col[direction][1]
+
+                if outside:
+                    rf_array[row, col] = nd
+                else:
+                    if rf_array[row, col] == nd:
+                        rf_array[row, col] = 1
+                    else:
+                        rf_array[row, col] = rf_array[row, col] + 1
+                    if dest_array[row, col] == 1:
+                        conn_array[r, c] = 1
+                iter += 1
 
     with rasterio.open(os.path.join(os.path.dirname(dem_in), 'rockfall.tif'), 'w', **meta) as dst:
         dst.write(rf_array, 1)
@@ -474,9 +476,9 @@ def hsca(thresh_slope, flow_dir, destinations):
         dst.write(hsca_array, 1)
 
 
-def hs_channel_connectivity(connected_slopes, flow_dir, channel):
+def hs_channel_connectivity(connected_slopes, flow_dir, channel):  # channel should be raster with pixel value = id
     out_vals = {}
-    out_area = {}
+    # out_area = {}
     with rasterio.open(connected_slopes) as src, rasterio.open(flow_dir) as fd_src, rasterio.open(channel) as dest_src:
         profile = src.profile
         xres = src.transform[0]
@@ -489,52 +491,55 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):
         dest_arr = dest_src.read()[0, :, :]
         dest_nd = dest_src.nodata
 
-    processed = []
-    for row in tqdm(range(1, slope_arr.shape[0]-1)):
-        for col in range(1, slope_arr.shape[1]-1):
-            if slope_arr[row, col] == 1 and dest_arr[row, col] == dest_nd:
-                subprocessed = []
-                subprocessed.append([row, col])
-                next_r, next_c = next_row_col(fd_arr[row, col], row, col, subprocessed)
-                try:
-                    while dest_arr[next_r, next_c] == dest_nd and fd_arr[next_r, next_c] != fd_nd and out_array[next_r, next_c] == nd:
-                        if [next_r, next_c] not in processed:
-                            subprocessed.append([next_r, next_c])
-                            next_r, next_c = next_row_col(fd_arr[next_r, next_c], next_r, next_c, subprocessed)
-                        else:
-                            break
-                    if dest_arr[next_r, next_c] != dest_nd or out_array[next_r, next_c] != nd:
-                        assign_val = max(dest_arr[next_r, next_c], out_array[next_r, next_c])
-                        for coords in subprocessed:
-                            out_array[coords[0], coords[1]] = assign_val
-                        if assign_val not in out_vals.keys():
-                            out_vals[assign_val] = len(subprocessed)
-                        else:
-                            out_vals[assign_val] += len(subprocessed)
+    # processed = []
+    indices = np.argwhere(slope_arr == 1)
+    for r, c in tqdm(indices):
+        row = int(r)
+        col = int(c)
+    # for row in tqdm(range(1, slope_arr.shape[0]-1)):
+    #     for col in range(1, slope_arr.shape[1]-1):
+        if slope_arr[row, col] == 1 and dest_arr[row, col] == dest_nd:
+            subprocessed = set([(row, col)])
+            next_r, next_c = next_row_col(fd_arr[row, col], row, col, subprocessed)
+            try:
+                while dest_arr[next_r, next_c] == dest_nd and fd_arr[next_r, next_c] != fd_nd and out_array[next_r, next_c] == nd:
+                    if out_array[next_r, next_c] == nd:
+                        subprocessed.add((next_r, next_c))
+                        next_r, next_c = next_row_col(fd_arr[next_r, next_c], next_r, next_c, subprocessed)
                     else:
-                        for coords in subprocessed:
-                            out_array[coords[0], coords[1]] = 0
-                    for coords in subprocessed:
-                        processed.append(coords)
-                except Exception as ex:
-                    print(ex)
-                    continue
+                        break
+                if dest_arr[next_r, next_c] != dest_nd or out_array[next_r, next_c] != nd:
+                    assign_val = int(max(dest_arr[next_r, next_c], out_array[next_r, next_c]))
+                    # for row, col in subprocessed:
+                    out_array[row, col] = assign_val
+                    if assign_val not in out_vals.keys():
+                        out_vals[assign_val] = abs(xres) * abs(yres)
+                    else:
+                        out_vals[assign_val] += abs(xres) * abs(yres)
+                # else:
+                #     # for coords in subprocessed:
+                #     out_array[row, col] = nd
+                # for coords in subprocessed:
+                #     processed.append(coords)
+            except Exception as ex:
+                print(ex)
+                continue
 
-    for key, val in out_vals.items():
-        if key is not None:
-            out_area[str(int(key))] = val * abs(xres) * abs(yres)
+    # for key, val in out_vals.items():
+    #     if key is not None:
+    #         out_area[str(int(key))] = val * abs(xres) * abs(yres)
 
     with rasterio.open(os.path.join(os.path.dirname(connected_slopes), 'hillslope_conn.tif'), 'w', **profile) as dst:
         dst.write(out_array, 1)
 
     with open(os.path.join(os.path.dirname(connected_slopes), 'connected_areas.json'), 'w') as jsondst:
-        json.dump(out_area, jsondst, indent=2)
+        json.dump(out_vals, jsondst, indent=2)
 
 
 
-# dem = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/lost_horse/Lost_Horse_DEM_10m.tif'
-# slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/lost_horse/slope_10m.tif'
-# sed_dest = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/lost_horse/sed_dest_10m.tif'
+# dem = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Woods_DEM_3m.tif'
+# slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Slope_3m.tif'
+# sed_dest = '/mnt/c/Users/jtgil/Bitterroot/Woods/hsca_destination_3m.tif'
 # rockfall(dem, slope, sed_dest, 40, 5, 3, 0.7)
 
 # dem = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Woods_DEM_3m.tif'
@@ -546,13 +551,13 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):
 # if __name__ == '__main__':
 #     debris_flow(dem, slope, fd, da, chan, 20, 1.3, 1.5, 100)
 
-thresholded_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/slope_3m_30deg.tif'
-hsca_flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
-destination_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/hsca_destination_3m.tif'
-if __name__ == '__main__':
-    hsca(thresholded_slope, hsca_flow_direction, destination_raster)
+# thresholded_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/slope_3m_30deg.tif'
+# hsca_flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
+# destination_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/hsca_destination_3m.tif'
+# if __name__ == '__main__':
+#     hsca(thresholded_slope, hsca_flow_direction, destination_raster)
 
-# connected_slope = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/connected_hillslopes.tif'
-# flow_direction = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/flow_dir_10m.tif'
-# stream_raster = '/media/jordan/Elements/Geoscience/Bitterroot/lidar/woods/network_id.tif'
-# hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
+connected_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/hsca.tif'
+flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
+stream_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_network_3m_id.tif'
+hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
