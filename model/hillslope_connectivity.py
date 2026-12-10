@@ -5,6 +5,7 @@ import numpy as np
 import random
 from tqdm import tqdm
 from math import tan, atan, pi, sin, cos, exp
+from model.utils.raster_ops import combine_rasters, threshold_raster
 
 def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistence, mu_s):
 
@@ -134,10 +135,10 @@ def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistenc
                         conn_array[r, c] = 1
                 iter += 1
 
-    with rasterio.open(os.path.join(os.path.dirname(dem_in), 'rockfall.tif'), 'w', **meta) as dst:
+    with rasterio.open(os.path.join(os.path.dirname(dem_in), 'rockfall_deposits.tif'), 'w', **meta) as dst:
         dst.write(rf_array, 1)
 
-    with rasterio.open(os.path.join(os.path.dirname(dem_in), 'connected_sources.tif'), 'w', **meta) as dst2:
+    with rasterio.open(os.path.join(os.path.dirname(dem_in), 'rockfall_sources.tif'), 'w', **meta) as dst2:
         dst2.write(conn_array, 1)
 
 
@@ -536,6 +537,37 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):  # channel sho
         json.dump(out_vals, jsondst, indent=2)
 
 
+def calculate_hillslope_connectivity(dem_in,
+                                     slope_in,
+                                     flow_dir_dinf,
+                                     drain_area,
+                                     channel_raster,
+                                     df_slope_thresh,
+                                     df_divergence,
+                                     df_persistence,
+                                     df_m_d,
+                                     slope_transport_threshold,
+                                     rockfall_slope_thresh,
+                                     rockfall_divergence,
+                                     rockfall_persistence,
+                                     rockfall_mu_s,
+                                     network_raster
+                                     ):
+    # Implement the calculation of hillslope connectivity here
+    debris_flow(dem_in, slope_in, flow_dir_dinf, drain_area, channel_raster, df_slope_thresh, df_divergence, df_persistence, df_m_d)
+    threshold_raster(slope_in, slope_transport_threshold, os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'))
+    combine_rasters(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'), channel_raster, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
+    hsca(os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'), flow_dir_dinf, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
+    rockfall(dem_in, slope_in, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'), rockfall_slope_thresh, rockfall_divergence, rockfall_persistence, rockfall_mu_s)
+    combine_rasters(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'),
+                    os.path.join(os.path.dirname(dem_in), 'hsca.tif'), 
+                    os.path.join(os.path.dirname(dem_in), 'connected_hillslopes.tif'), 
+                    os.path.join(os.path.dirname(dem_in), 'rockfall_sources.tif'))
+    hs_channel_connectivity(os.path.join(os.path.dirname(dem_in), 'connected_hillslopes.tif'),
+                            flow_dir_dinf,
+                            network_raster)
+
+    
 
 # dem = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Woods_DEM_3m.tif'
 # slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Slope_3m.tif'
@@ -557,7 +589,7 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):  # channel sho
 # if __name__ == '__main__':
 #     hsca(thresholded_slope, hsca_flow_direction, destination_raster)
 
-connected_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/hsca.tif'
-flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
-stream_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_network_3m_id.tif'
-hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
+# connected_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/hsca.tif'
+# flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
+# stream_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_network_3m_id.tif'
+# hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
