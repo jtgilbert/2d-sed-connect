@@ -145,7 +145,7 @@ def d8_flowdir(dinf_flow_dir, ndval):
 
 
 def hillslope_connectivity(network_raster, filled_dem, flow_acc, flow_dir, slope, weight):
-
+    """implementation of Index of Connectivity (IC)"""
     # all datasets need to be orthogonal
 
     # get array of rasterized network and all unique ID values from it

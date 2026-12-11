@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import rasterio
@@ -5,7 +6,7 @@ import numpy as np
 import random
 from tqdm import tqdm
 from math import tan, atan, pi, sin, cos, exp
-from model.utils.raster_ops import combine_rasters, threshold_raster
+from model.utils.raster_ops import combine_rasters, threshold_raster, combine_array_raster, combine_arrays
 
 def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistence, mu_s):
 
@@ -140,6 +141,8 @@ def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistenc
 
     with rasterio.open(os.path.join(os.path.dirname(dem_in), 'rockfall_sources.tif'), 'w', **meta) as dst2:
         dst2.write(conn_array, 1)
+
+    return conn_array
 
 
 def next_row_col(fd_val, row, col, processed):
@@ -431,18 +434,17 @@ def debris_flow(dem_in, slope_in, fd_in, da_in, chan_in, slope_thresh, divergenc
     with rasterio.open(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'), 'w', **profile) as dst:
         dst.write(df_arr, 1)
 
+    return df_arr
 
-def hsca(thresh_slope, flow_dir, destinations):
 
-    with rasterio.open(thresh_slope) as src, rasterio.open(flow_dir) as fd_src, rasterio.open(destinations) as dest_src:
+def hsca(slope_arr, flow_dir, dest_arr):
+
+    with rasterio.open(flow_dir) as src:
         profile = src.profile
         nd = src.nodata
-        slope_arr = src.read()[0, :, :]
         hsca_array = np.full(slope_arr.shape, nd)
-        fd_arr = fd_src.read()[0, :, :]
-        fd_nd = fd_src.nodata
-        dest_arr = dest_src.read()[0, :, :]
-        dest_nd = dest_src.nodata
+        fd_arr = src.read()[0, :, :]
+        fd_nd = src.nodata
 
     # processed = []
     indices = np.argwhere(slope_arr == 1)
@@ -473,19 +475,20 @@ def hsca(thresh_slope, flow_dir, destinations):
                 print(ex)
                 continue
 
-    with rasterio.open(os.path.join(os.path.dirname(thresh_slope), 'hsca.tif'), 'w', **profile) as dst:
+    with rasterio.open(os.path.join(os.path.dirname(flow_dir), 'hsca.tif'), 'w', **profile) as dst:
         dst.write(hsca_array, 1)
 
+    return hsca_array
 
-def hs_channel_connectivity(connected_slopes, flow_dir, channel):  # channel should be raster with pixel value = id
+
+def hs_channel_connectivity(slope_arr, flow_dir, channel):  # channel should be raster with pixel value = id
     out_vals = {}
     # out_area = {}
-    with rasterio.open(connected_slopes) as src, rasterio.open(flow_dir) as fd_src, rasterio.open(channel) as dest_src:
-        profile = src.profile
-        xres = src.transform[0]
-        yres = src.transform[4]
-        nd = src.nodata
-        slope_arr = src.read()[0, :, :]
+    with rasterio.open(flow_dir) as fd_src, rasterio.open(channel) as dest_src:
+        profile = fd_src.profile
+        xres = fd_src.transform[0]
+        yres = fd_src.transform[4]
+        nd = fd_src.nodata
         out_array = np.full(slope_arr.shape, nd)
         fd_arr = fd_src.read()[0, :, :]
         fd_nd = fd_src.nodata
@@ -530,10 +533,10 @@ def hs_channel_connectivity(connected_slopes, flow_dir, channel):  # channel sho
     #     if key is not None:
     #         out_area[str(int(key))] = val * abs(xres) * abs(yres)
 
-    with rasterio.open(os.path.join(os.path.dirname(connected_slopes), 'hillslope_conn.tif'), 'w', **profile) as dst:
+    with rasterio.open(os.path.join(os.path.dirname(flow_dir), 'hillslope_conn.tif'), 'w', **profile) as dst:
         dst.write(out_array, 1)
 
-    with open(os.path.join(os.path.dirname(connected_slopes), 'connected_areas.json'), 'w') as jsondst:
+    with open(os.path.join(os.path.dirname(flow_dir), 'connected_areas.json'), 'w') as jsondst:
         json.dump(out_vals, jsondst, indent=2)
 
 
@@ -554,20 +557,56 @@ def calculate_hillslope_connectivity(dem_in,
                                      network_raster
                                      ):
     # Implement the calculation of hillslope connectivity here
-    debris_flow(dem_in, slope_in, flow_dir_dinf, drain_area, channel_raster, df_slope_thresh, df_divergence, df_persistence, df_m_d)
-    threshold_raster(slope_in, slope_transport_threshold, os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'))
-    combine_rasters(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'), channel_raster, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
-    hsca(os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'), flow_dir_dinf, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
-    rockfall(dem_in, slope_in, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'), rockfall_slope_thresh, rockfall_divergence, rockfall_persistence, rockfall_mu_s)
-    combine_rasters(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'),
-                    os.path.join(os.path.dirname(dem_in), 'hsca.tif'), 
-                    os.path.join(os.path.dirname(dem_in), 'connected_hillslopes.tif'), 
-                    os.path.join(os.path.dirname(dem_in), 'rockfall_sources.tif'))
-    hs_channel_connectivity(os.path.join(os.path.dirname(dem_in), 'connected_hillslopes.tif'),
+    df_arr = debris_flow(dem_in, slope_in, flow_dir_dinf, drain_area, channel_raster, df_slope_thresh, df_divergence, df_persistence, df_m_d)
+    slope_thresh_arr = threshold_raster(slope_in, slope_transport_threshold, os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'))
+    hsca_dest_arr = combine_array_raster(df_arr, channel_raster, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
+    hsca_arr = hsca(slope_thresh_arr, flow_dir_dinf, hsca_dest_arr)
+    rf_source_arr = rockfall(dem_in, slope_in, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'), rockfall_slope_thresh, rockfall_divergence, rockfall_persistence, rockfall_mu_s)
+    connected_hillslopes = combine_arrays(df_arr, hsca_arr, rf_source_arr)
+    hs_channel_connectivity(connected_hillslopes,
                             flow_dir_dinf,
                             network_raster)
 
-    
+
+def __main__():
+    parser = argparse.ArgumentParser(description='Calculate hillslope connectivity')
+    parser.add_argument('dem', help='Path to the DEM raster')
+    parser.add_argument('slope', help='Path to the slope raster')
+    parser.add_argument('flow_dir_dinf', help='Path to the D-infinity flow direction raster')
+    parser.add_argument('drain_area', help='Path to the drainage area raster')
+    parser.add_argument('channel_raster', help='Path to the channel (polygon) raster')
+    parser.add_argument('df_slope_thresh', type=float, help='Debris flow slope threshold')
+    parser.add_argument('df_divergence', type=float, help='Debris flow divergence')
+    parser.add_argument('df_persistence', type=float, help='Debris flow persistence')
+    parser.add_argument('df_m_d', type=float, help='Debris flow m_d parameter')
+    parser.add_argument('slope_transport_threshold', type=float, help='Slope transport threshold')
+    parser.add_argument('rockfall_slope_thresh', type=float, help='Rockfall slope threshold')
+    parser.add_argument('rockfall_divergence', type=float, help='Rockfall divergence')
+    parser.add_argument('rockfall_persistence', type=float, help='Rockfall persistence')
+    parser.add_argument('rockfall_mu_s', type=float, help='Rockfall mu_s parameter')
+    parser.add_argument('network_raster', help='Path to the network (polyline) raster')
+    args = parser.parse_args()
+
+    calculate_hillslope_connectivity(
+        args.dem,
+        args.slope,
+        args.flow_dir_dinf,
+        args.drain_area,
+        args.channel_raster,
+        args.df_slope_thresh,
+        args.df_divergence,
+        args.df_persistence,
+        args.df_m_d,
+        args.slope_transport_threshold,
+        args.rockfall_slope_thresh,
+        args.rockfall_divergence,
+        args.rockfall_persistence,
+        args.rockfall_mu_s,
+        args.network_raster
+    )
+
+if __name__ == '__main__':
+    __main__()
 
 # dem = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Woods_DEM_3m.tif'
 # slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/Slope_3m.tif'

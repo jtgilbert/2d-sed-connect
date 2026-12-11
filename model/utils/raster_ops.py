@@ -21,6 +21,17 @@ def combine_rasters(raster1, raster2, output, raster3 = None):
     with rasterio.open(output, 'w', **profile) as dst:
         dst.write(combined, 1)
 
+    return combined
+
+
+def combine_arrays(array1, array2, array3 = None):
+    if array3 is not None:
+        combined = np.where((array1 == 1) | (array2 == 1) | (array3 == 1), 1, 0)
+    else:
+        combined = np.where((array1 == 1) | (array2 == 1), 1, 0)
+
+    return combined
+
 
 def threshold_raster(raster, threshold, output):
     """threshold a raster with nodata and values into a binary raster"""
@@ -33,3 +44,19 @@ def threshold_raster(raster, threshold, output):
 
     with rasterio.open(output, 'w', **profile) as dst:
         dst.write(thresholded, 1)
+
+    return thresholded
+
+
+def combine_array_raster(array, raster, output):
+    with rasterio.open(raster) as src:
+        profile = src.profile
+        nd = src.nodata
+        arr = src.read()[0, :, :]
+
+        combined = np.where((array == 1) | (arr == 1), 1, nd)
+
+    with rasterio.open(output, 'w', **profile) as dst:
+        dst.write(combined, 1)
+
+    return combined
