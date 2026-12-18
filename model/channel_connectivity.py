@@ -102,30 +102,37 @@ def channel_connectivity(reaches, gsds, riverscape_id, upstream_id, sequence_id,
                        else map(_calculate_reach_yields, tasks))
             yields = dict(zip(network.index, tqdm(results, total=len(network))))
 
-            for i in network.index:
-                if yields[i] is None:
+            for j in network.index:
+                if yields[j] is None:
                     continue
-                elif yields[i] == 0:
-                    sdr_vals[i].append(0)
                 else:
                     us_yield = []
-                    if topology[i]['us_reach_id'] is not None:
-                        us_yield += yields[topology[i]['us_reach_id']]
-                    if topology[i]['us_reach_id2'] is not None:
-                        us_yield += yields[topology[i]['us_reach_id2']]
-                    if sum(us_yield) == 0:
-                        sdr_vals[i].append(np.log(np.mean(yields[i])))
-                    else:
-                        zscore = abs(np.mean(yields[i]) - np.mean(us_yield)) / np.std(us_yield)
-                        if zscore > 2:  # or some threshold value
-                            sdr_vals[i].append(np.log(np.mean(yields[i]) / (np.mean(us_yield)+2*np.std(us_yield))))
+                    if topology[j]['us_reach_id'] is not None:
+                        us_yield += yields[topology[j]['us_reach_id']]
+                    if topology[j]['us_reach_id2'] is not None:
+                        us_yield += yields[topology[j]['us_reach_id2']]
+                    if sum(us_yield) == 0 and sum(yields[j]) != 0:
+                        sdr_vals[j].append(np.log(np.mean(yields[j])))
+                    elif sum(us_yield) == 0 and sum(yields[j]) == 0:
+                        sdr_vals[j].append(0)
+                    elif sum(us_yield) != 0 and sum(yields[j]) == 0:
+                        if np.mean(us_yield) < 1:
+                            sdr_vals[j].append(np.log(np.mean(us_yield)))
                         else:
-                            sdr_vals[i].append(0)
+                            sdr_vals[j].append(-np.log(np.mean(us_yield)))
+                    else:
+                        zscore = abs(np.mean(yields[j]) - np.mean(us_yield)) / np.std(us_yield)
+                        if zscore > 2:  # or some threshold value
+                            sdr_vals[j].append(np.log(np.mean(yields[j]) / (np.mean(us_yield)+2*np.std(us_yield))))
+                        else:
+                            sdr_vals[j].append(0)
 
     sdr = {i: sum(vals) if vals else None for i, vals in sdr_vals.items()}
+    normalized = {i: 2 * (sdr[i] - min(sdr.values())) / (max(sdr.values()) - min(sdr.values())) - 1 for i in network.index}
 
     for i in network.index:
         network.loc[i, 'sdr'] = sdr[i]
+        network.loc[i, 'sdr_normalized'] = normalized[i]
 
     with open(os.path.join(os.path.dirname(gsds), 'sdr_results.json'), 'w') as f:
         json.dump(sdr, f)
