@@ -3,7 +3,7 @@
 
 Steps:
 - Run hydro analyses on DEM and extract a drainage network.
-- Use network tools to segment and attribute it, and add topology.
+- Use network tools to segment and attribute it, and add topology. (In order to find GSDs you need the flow_scale field; because it uses a 10m DEMs there's always errors in those output attributes that need manually fixed.)
 
 For hillslope-channel connectivity:
 - Data prep: (*tip: if you save you're resampled DEM to a specific 'connectivity' directory, all of the other intermediate rasters will be saved there as well)
