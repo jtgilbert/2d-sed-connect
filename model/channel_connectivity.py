@@ -103,16 +103,24 @@ def channel_connectivity(reaches, gsds, riverscape_id, upstream_id, sequence_id,
             yields = dict(zip(network.index, tqdm(results, total=len(network))))
 
             for i in network.index:
-                us_yield = []
-                if topology[i]['us_reach_id'] is not None:
-                    us_yield += yields[topology[i]['us_reach_id']]
-                if topology[i]['us_reach_id2'] is not None:
-                    us_yield += yields[topology[i]['us_reach_id2']]
-                zscore = abs(np.mean(yields[i]) - np.mean(us_yield)) / np.std(us_yield)
-                if zscore > 2:  # or some threshold value
-                    sdr_vals[i].append(np.log(np.mean(yields[i]) / (np.mean(us_yield)+2*np.std(us_yield))))
-                else:
+                if yields[i] is None:
+                    continue
+                elif yields[i] == 0:
                     sdr_vals[i].append(0)
+                else:
+                    us_yield = []
+                    if topology[i]['us_reach_id'] is not None:
+                        us_yield += yields[topology[i]['us_reach_id']]
+                    if topology[i]['us_reach_id2'] is not None:
+                        us_yield += yields[topology[i]['us_reach_id2']]
+                    if sum(us_yield) == 0:
+                        sdr_vals[i].append(np.log(np.mean(yields[i])))
+                    else:
+                        zscore = abs(np.mean(yields[i]) - np.mean(us_yield)) / np.std(us_yield)
+                        if zscore > 2:  # or some threshold value
+                            sdr_vals[i].append(np.log(np.mean(yields[i]) / (np.mean(us_yield)+2*np.std(us_yield))))
+                        else:
+                            sdr_vals[i].append(0)
 
     sdr = {i: sum(vals) if vals else None for i, vals in sdr_vals.items()}
 
