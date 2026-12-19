@@ -59,4 +59,13 @@ def combine_array_raster(array, raster, output):
     with rasterio.open(output, 'w', **profile) as dst:
         dst.write(combined, 1)
 
-    return combined
+    return combined, nd
+
+
+# prefix = '/mnt/c/Users/jtgil/Bitterroot/Woods/Connectivity'
+# combine_rasters(
+#     prefix + '/hsca.tif',
+#     prefix + '/connected_sources.tif',
+#     prefix + '/connected_hillslopes.tif',
+#     prefix + '/debris_flow.tif'
+# )

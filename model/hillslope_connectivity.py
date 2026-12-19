@@ -6,7 +6,7 @@ import numpy as np
 import random
 from tqdm import tqdm
 from math import tan, atan, pi, sin, cos, exp
-from model.utils.raster_ops import combine_rasters, threshold_raster, combine_array_raster, combine_arrays
+from utils.raster_ops import combine_rasters, threshold_raster, combine_array_raster, combine_arrays
 
 def rockfall(dem_in, slope_in, dest_raster, slope_thresh, divergence, persistence, mu_s):
 
@@ -431,13 +431,13 @@ def debris_flow(dem_in, slope_in, fd_in, da_in, chan_in, slope_thresh, divergenc
 
             iter += 1
 
-    with rasterio.open(os.path.join(os.path.dirname(dem_in), 'debris_flow.tif'), 'w', **profile) as dst:
+    with rasterio.open(os.path.join(os.path.dirname(fd_in), 'debris_flow.tif'), 'w', **profile) as dst:
         dst.write(df_arr, 1)
 
     return df_arr
 
 
-def hsca(slope_arr, flow_dir, dest_arr):
+def hsca(slope_arr, flow_dir, dest_arr, dest_nd):
 
     with rasterio.open(flow_dir) as src:
         profile = src.profile
@@ -558,10 +558,10 @@ def calculate_hillslope_connectivity(dem_in,
                                      ):
     # Implement the calculation of hillslope connectivity here
     df_arr = debris_flow(dem_in, slope_in, flow_dir_dinf, drain_area, channel_raster, df_slope_thresh, df_divergence, df_persistence, df_m_d)
-    slope_thresh_arr = threshold_raster(slope_in, slope_transport_threshold, os.path.join(os.path.dirname(dem_in), 'thresholded_slope.tif'))
-    hsca_dest_arr = combine_array_raster(df_arr, channel_raster, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'))
-    hsca_arr = hsca(slope_thresh_arr, flow_dir_dinf, hsca_dest_arr)
-    rf_source_arr = rockfall(dem_in, slope_in, os.path.join(os.path.dirname(dem_in), 'hsca_dest.tif'), rockfall_slope_thresh, rockfall_divergence, rockfall_persistence, rockfall_mu_s)
+    slope_thresh_arr = threshold_raster(slope_in, slope_transport_threshold, os.path.join(os.path.dirname(slope_in), 'thresholded_slope.tif'))
+    hsca_dest_arr, nodata = combine_array_raster(df_arr, channel_raster, os.path.join(os.path.dirname(channel_raster), 'hsca_dest.tif'))
+    hsca_arr = hsca(slope_thresh_arr, flow_dir_dinf, hsca_dest_arr, nodata)
+    rf_source_arr = rockfall(dem_in, slope_in, os.path.join(os.path.dirname(channel_raster), 'hsca_dest.tif'), rockfall_slope_thresh, rockfall_divergence, rockfall_persistence, rockfall_mu_s)
     connected_hillslopes = combine_arrays(df_arr, hsca_arr, rf_source_arr)
     hs_channel_connectivity(connected_hillslopes,
                             flow_dir_dinf,
@@ -628,7 +628,7 @@ if __name__ == '__main__':
 # if __name__ == '__main__':
 #     hsca(thresholded_slope, hsca_flow_direction, destination_raster)
 
-# connected_slope = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/hsca.tif'
-# flow_direction = '/mnt/c/Users/jtgil/Bitterroot/DEMs/Woods/3m/flow_dir_dinf.tif'
-# stream_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_network_3m_id.tif'
-# hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
+    # connected_slope = '/mnt/c/Users/jtgil/Bitterroot/Woods/Connectivity/connected_hillslopes.tif'
+    # flow_direction = '/mnt/c/Users/jtgil/Bitterroot/Woods/Connectivity/flow_dir_dinf.tif'
+    # stream_raster = '/mnt/c/Users/jtgil/Bitterroot/Woods/Networks/Woods_raster_network_3m.tif'
+    # hs_channel_connectivity(connected_slope, flow_direction, stream_raster)
