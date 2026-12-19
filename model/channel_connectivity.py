@@ -127,12 +127,14 @@ def channel_connectivity(reaches, gsds, riverscape_id, upstream_id, sequence_id,
                         else:
                             sdr_vals[j].append(0)
 
-    sdr = {i: sum(vals) if vals else None for i, vals in sdr_vals.items()}
+    sdr = {i: sum(vals)/len(vals) if vals else None for i, vals in sdr_vals.items()}
     normalized = {i: 2 * (sdr[i] - min(sdr.values())) / (max(sdr.values()) - min(sdr.values())) - 1 for i in network.index}
 
     for i in network.index:
         network.loc[i, 'sdr'] = sdr[i]
         network.loc[i, 'sdr_normalized'] = normalized[i]
+
+    network.to_file(reaches, layer='sdr', driver='GPKG')
 
     with open(os.path.join(os.path.dirname(gsds), 'sdr_results.json'), 'w') as f:
         json.dump(sdr, f)
